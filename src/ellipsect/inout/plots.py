@@ -28,6 +28,8 @@ from ellipsect.inout.galfit  import GetReff
 
 from matplotlib.ticker import AutoLocator, AutoMinorLocator, ScalarFormatter
 
+from astropy.visualization import AsinhStretch, ImageNormalize
+
 def PlotSB(xradq, ysbq, ysberrq, xradm, ysbm, ysberrm, ellconf, scale):
     """  Produces final best-fitting plot  """
 
@@ -332,6 +334,27 @@ def Comp2Ellip(galhead, galcomps, N, lw=1):
 
 
 
+def _image_limits(data: np.ndarray, model: np.ndarray) -> tuple[float, float]:
+    """Estimate shared display limits for the galaxy and model panels."""
+    lower = 0.0
+    for image in (model, data):
+        pixels = image[np.isfinite(image)]
+        if not pixels.size:
+            continue
+
+        # Use the model's faint pixels as a reference for the background.
+        # Exclude the brightest tail so that a compact peak cannot set the scale.
+        lower, upper = np.percentile(pixels, (5, 99.9))
+        if lower == upper:
+            # A sparse source may occupy less than the upper 0.1% of the image.
+            lower, upper = pixels.min(), pixels.max()
+        if lower < upper:
+            return lower, upper
+
+    return lower, lower + 1.0
+
+
+
 
 class ShowCube:
 
@@ -383,27 +406,46 @@ class ShowCube:
         modmin = modmax/1e4
 
 
-        middle = (modmax - modmin)/2
+        #middle = (modmax - modmin)/2
 
 
         #brightness auto-adjust according to the contrast value 
 
-        Autobri = middle*(con -1) + modmin*(1-con) 
+        #Autobri = middle*(con -1) + modmin*(1-con) 
 
 
         #user can re-adjust brightness in addition to Autobri
-        newdata = con*(data - middle) + middle + Autobri + bri*(modmax-middle)
-        newmodel = con*(model - middle) + middle + Autobri + bri*(modmax-middle)
+        #newdata = con*(data - middle) + middle + Autobri + bri*(modmax-middle)
+        #newmodel = con*(model - middle) + middle + Autobri + bri*(modmax-middle)
 
 
 
         mask=data < 0 
         data[mask] = 1 # avoids problems in log
-     
+    
+        ## new:
+
+        vmin, vmax = _image_limits(data, model)
+        # The asinh stretch is linear near the background and compresses peaks.
+        image_norm = ImageNormalize(vmin=vmin, vmax=vmax, stretch=AsinhStretch(a=0.01))
+
+        # Anchor contrast at the black level, with brightness relative to the range.
+        brightness_offset = bri * (vmax - vmin) / 2
+        newdata = vmin + con * (data - vmin) + brightness_offset
+        newmodel = vmin + con * (model - vmin) + brightness_offset
+
+
+
         fig, (ax1, ax2, ax3) = plt.subplots(figsize=(14, 5), nrows = 1, ncols = 3)
 
-        im = ax1.imshow(newdata, origin ='lower', interpolation='nearest', norm 
-                    = colors.LogNorm(vmin=modmin, vmax=modmax), cmap = cmap)
+
+        im = ax1.imshow(
+            newdata,
+            origin="lower",
+            interpolation="nearest",
+            norm=image_norm,
+            cmap=cmap,
+        )
 
 
         ax1.set_title('Data')

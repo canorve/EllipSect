@@ -358,7 +358,7 @@ def _image_limits(data: np.ndarray, model: np.ndarray) -> tuple[float, float]:
 
 class ShowCube:
 
-    def __init__(self, cubeimg: str, namepng="cubeout.png", dpival=100, 
+    def __init__(self, cubeimg: str, namepng="cubeout.png", dpival=200, 
                 bri = 0, con = 1, cmap='viridis', ellipse=[], plate = 1):
         """
         This routine shows the GALFIT output cube image: galaxy, model and residual    

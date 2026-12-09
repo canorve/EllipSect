@@ -95,7 +95,7 @@ class EllipSectConfig:
     rany=1
     dplot=True
 
-    dpival=100
+    dpival=200
 
     minlevel=0
     sectors=19

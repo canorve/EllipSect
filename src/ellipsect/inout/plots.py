@@ -165,7 +165,7 @@ def PlotSB(xradq, ysbq, ysberrq, xradm, ysbm, ysberrm, ellconf, scale):
     axred.axhline(y=0,ls='dashed', color='k')
     axred.set_xlabel('Radius $(arcsec)$')
     axred.set_ylabel('Residual (%)')
-    axred.set_ylim(-2,2)
+    axred.set_ylim(2,-2)
     # ULISES end
 
     if ellconf.flaglogx == True:

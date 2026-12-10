@@ -505,21 +505,15 @@ def PlotMul(ellconf, galhead, galcomps, mgegal, mgemod, mgecom):
     comps = conver2Sersic(galcomps) #to compute Re
 
 
-    fignum = 1
-
     minrad = np.min(mgegal.rad)
     maxrad = np.max(mgegal.rad)
 
-    minsb = np.min(mgegal.sb)
-    maxsb = np.max(mgegal.sb)
     xran = minrad * (maxrad/minrad)**np.array([-0.02, +1.02])
-    yran = minsb * (maxsb/minsb)**np.array([+1.05,-0.05]) #inverted axis
-
 
     sectors = np.unique(mgegal.angle)
-    n = sectors.size
-    dn = int(round(n/6.))
-    nrows = (n-1)//dn + 1 # integer division
+    nrows = min(4, sectors.size)
+    # Sample the sector grid evenly and include both endpoints.
+    sector_indices = np.linspace(0, sectors.size - 1, nrows).round().astype(int)
 
 
 
@@ -532,27 +526,20 @@ def PlotMul(ellconf, galhead, galcomps, mgegal, mgemod, mgecom):
 
 
 
-    plt.clf()
-
+    fig, axsec = plt.subplots(
+        nrows, 2, sharex=True, sharey='col', squeeze=False, num=1, clear=True
+    )
+    fig.subplots_adjust(hspace=0.17, left=0.16, bottom=0.15)
 
     if ellconf.title:
-        plt.title(ellconf.namefile, fontsize=10)
-
-
-
-    fig, axsec = plt.subplots(nrows, 2, sharex=True, sharey='col', num=fignum)
-    fig.subplots_adjust(hspace=0.01)
-    fig.subplots_adjust(left=0.16)
-    fig.subplots_adjust(bottom=0.15)
-
-
-
-
-
+        fig.suptitle(ellconf.namefile, fontsize=10)
 
     if ellconf.flagpix:
         axpix = axsec[0,0].twiny()
         axpix2 = axsec[0,1].twiny()
+
+    for ax in axsec[:-1].flat:
+        ax.tick_params(axis='x', which='both', bottom=False)
 
     fig.text(0.04, 0.5, r"Surface Brightness $(mag\; arcsec^{-2})$", va='center', rotation='vertical')
     fig.text(0.96, 0.5, 'error ', va='center', rotation='vertical')
@@ -583,17 +570,13 @@ def PlotMul(ellconf, galhead, galcomps, mgegal, mgemod, mgecom):
 
     angsec = 90 - ellconf.parg
 
-    #    row = 7 # old values
-    #row = nrows -1
-    row = 0  # major axis in first row
-
-    for j in range(0, n, dn):
-        angal = np.nonzero(mgegal.angle == sectors[j])[0]
+    for row, txtang in enumerate(sectors[sector_indices]):
+        angal = np.nonzero(mgegal.angle == txtang)[0]
 
         angal = angal[np.argsort(mgegal.rad[angal])]
         r = mgegal.rad[angal]
 
-        angmod = np.nonzero(mgemod.angle == sectors[j])[0]
+        angmod = np.nonzero(mgemod.angle == txtang)[0]
         angmod = angmod[np.argsort(mgemod.rad[angmod])]
 
         #if (len(mgemodrad) < len(mgerad)):
@@ -605,8 +588,7 @@ def PlotMul(ellconf, galhead, galcomps, mgegal, mgemod, mgecom):
         r2 = mgemod.rad[angmod]
 
         #angsec=90-ellconf.parg
-        txtang = sectors[j]
-        txtangsky = sectors[j] + ellconf.parg #angle measured from sky north. Same as GALFIT
+        txtangsky = txtang + ellconf.parg #angle measured from sky north. Same as GALFIT
 
         if txtangsky > 90:
             txtangsky = txtangsky - 180 
@@ -622,12 +604,6 @@ def PlotMul(ellconf, galhead, galcomps, mgegal, mgemod, mgecom):
             axsec[row, 0].set_xlim(xmin, xmax)
         else:
             axsec[row, 0].set_xlim(xran)
-
-        if ellconf.flagrany == True:
-            axsec[row, 0].set_ylim(ymax, ymin) #inverted
-        else:
-            axsec[row, 0].set_ylim(yran)
-
 
         #begin psf fwhm 
         if ellconf.flagfwhm: 
@@ -708,10 +684,8 @@ def PlotMul(ellconf, galhead, galcomps, mgegal, mgemod, mgecom):
 
             while(ii<len(galcomps.N[maskgal])):
 
-                #angtemp = np.nonzero(mgeanglesub[ii] == sectors[j])[0]
-        
                 ######################## Patch for angle :############  
-                alpha = sectors[j]
+                alpha = txtang
                 angsec2 = 90 - galcomps.PosAng[maskgal][ii]
 
                 if angsec < 0:
@@ -835,8 +809,20 @@ def PlotMul(ellconf, galhead, galcomps, mgegal, mgemod, mgecom):
             axsec[row,1].spines[axis].set_linewidth(1.5)
 
 
-        # row -= 1
-        row += 1
+    if ellconf.flagrany:
+        axsec[0, 0].set_ylim(ymax, ymin)
+    else:
+        brightest_sb = min(ax.dataLim.ymin for ax in axsec[:, 0])
+        faintest_galaxy_sb = np.max(mgegal.sb)
+        sb_span = max(faintest_galaxy_sb - brightest_sb, 1.0)
+        # Smaller magnitudes are brighter and appear at the top.
+        axsec[0, 0].set_ylim(
+            faintest_galaxy_sb + 0.05 * sb_span,
+            brightest_sb - 0.10 * sb_span,
+        )
+
+    if ellconf.flaglogx:
+        axsec[-1, 0].xaxis.set_minor_formatter(NullFormatter())
 
 
     if ellconf.flagpix == True:
@@ -861,6 +847,7 @@ def PlotMul(ellconf, galhead, galcomps, mgegal, mgemod, mgecom):
         ##
         if ellconf.flaglogx == True:
             axpix.xaxis.set_major_locator(LogLocator(base=10.0, numticks=15))
+            axpix.xaxis.set_minor_formatter(NullFormatter())
         else:
             axpix.xaxis.set_minor_locator(AutoMinorLocator())
 
@@ -870,6 +857,7 @@ def PlotMul(ellconf, galhead, galcomps, mgegal, mgemod, mgecom):
 
         if ellconf.flaglogx == True:
             axpix2.xaxis.set_major_locator(LogLocator(base=10.0, numticks=15))
+            axpix2.xaxis.set_minor_formatter(NullFormatter())
         else:
             axpix2.xaxis.set_minor_locator(AutoMinorLocator())
 

@@ -511,7 +511,7 @@ def PlotMul(ellconf, galhead, galcomps, mgegal, mgemod, mgecom):
     xran = minrad * (maxrad/minrad)**np.array([-0.02, +1.02])
 
     sectors = np.unique(mgegal.angle)
-    nrows = min(4, sectors.size)
+    nrows = min(ellconf.NumberofRows, sectors.size)
     # Sample the sector grid evenly and include both endpoints.
     sector_indices = np.linspace(0, sectors.size - 1, nrows).round().astype(int)
 

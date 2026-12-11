@@ -686,6 +686,9 @@ def PassArgs(args):
         ellconf.flagsectors= True
         ellconf.sectors= args.sectors
 
+    if args.NumberofRows:
+        ellconf.NumberofRows = args.NumberofRows
+
     if args.object:
         ellconf.flagobj= True
         ellconf.objname= args.object

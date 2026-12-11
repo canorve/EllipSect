@@ -99,6 +99,8 @@ class EllipSectConfig:
 
     minlevel=0
     sectors=19
+    NumberofRows=4
+
 
     title = False
 
